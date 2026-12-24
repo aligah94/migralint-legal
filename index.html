@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MigraLint — Free Online SQL &amp; Prisma Migration Lock &amp; Safety Linter</title>
+  <meta name="description" content="Free 100% client-side advisory linter for PostgreSQL, MySQL, SQLite, Prisma, and Drizzle SQL migrations. Catch destructive DDL, table locks, and unindexed foreign keys offline before production." />
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #182134;
+      --border: #25314a;
+      --text: #e6edf7;
+      --muted: #93a4c0;
+      --accent: #4f8cff;
+      --accent-2: #22d3ee;
+      --err: #ff5c72;
+      --warn: #f5b942;
+      --info: #60a5fa;
+      --ok: #34d399;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 15, 23, 0.92);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      backdrop-filter: blur(8px);
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .badge {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--ok);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      font-weight: 600;
+    }
+    .nav-links { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.9rem; }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      border-color: #3b82f6;
+      color: #fff;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .hero { padding: 36px 0 22px; }
+    .hero h1 { margin: 0 0 10px; font-size: clamp(1.65rem, 3vw, 2.35rem); letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: var(--muted); max-width: 780px; font-size: 1rem; }
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+      margin: 20px 0 36px;
+    }
+    @media (max-width: 900px) { .workspace { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-head {
+      padding: 12px 16px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.84rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 400px;
+      background: #0d1320;
+      color: #e6edf7;
+      border: 0;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 0.86rem;
+      line-height: 1.55;
+      resize: vertical;
+      outline: none;
+    }
+    .summary-bar {
+      display: flex;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+    .pill { padding: 3px 10px; border-radius: 999px; border: 1px solid transparent; }
+    .pill-err { background: rgba(255,92,114,.14); color: var(--err); border-color: rgba(255,92,114,.35); }
+    .pill-warn { background: rgba(245,185,66,.14); color: var(--warn); border-color: rgba(245,185,66,.35); }
+    .pill-info { background: rgba(96,165,250,.14); color: var(--info); border-color: rgba(96,165,250,.35); }
+    .pill-ok { background: rgba(52,211,153,.14); color: var(--ok); border-color: rgba(52,211,153,.35); }
+    .findings {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+    .finding {
+      background: #0d1320;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--info);
+      border-radius: 8px;
+      padding: 11px 13px;
+    }
+    .finding.ERROR { border-left-color: var(--err); }
+    .finding.WARNING { border-left-color: var(--warn); }
+    .finding.INFO { border-left-color: var(--info); }
+    .finding-top { display: flex; justify-content: space-between; gap: 8px; font-size: 0.82rem; margin-bottom: 4px; }
+    .rule-id { font-family: var(--mono); font-weight: 700; }
+    .finding-msg { font-size: 0.9rem; margin: 0 0 6px; }
+    .finding-fix { font-size: 0.8rem; color: var(--muted); font-family: var(--mono); background: rgba(255,255,255,0.03); padding: 6px 8px; border-radius: 6px; }
+    .cta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 40px;
+    }
+    .cta-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .cta-box h3 { margin: 0 0 6px; font-size: 1rem; }
+    .cta-box p { margin: 0 0 12px; color: var(--muted); font-size: 0.88rem; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 20px 0 36px;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+    footer a { color: var(--accent-2); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="./">
+        <svg width="26" height="26" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="10" fill="#1E293B"/>
+          <path d="M20 6L32 11V20C32 27.2 26.8 32.8 20 35C13.2 32.8 8 27.2 8 20V11L20 6Z" fill="#2563EB" fill-opacity="0.22" stroke="#60A5FA" stroke-width="2.2"/>
+          <path d="M14.5 20.5L18.2 24.2L26 16.2" stroke="#34D399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        MigraLint
+        <span class="badge">100% Client-Side · Zero Egress</span>
+      </a>
+      <div class="nav-links">
+        <a href="https://github.com/aligah94/migralint-legal/blob/main/EULA.md" target="_blank" rel="noopener">EULA</a>
+        <a href="https://github.com/aligah94/migralint-legal/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy</a>
+        <a class="btn btn-primary" href="https://plugins.jetbrains.com/search?search=MigraLint" target="_blank" rel="noopener">Get JetBrains IDE Plugin</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>Catch SQL &amp; Prisma Migration Locks Before Production</h1>
+      <p>Paste any PostgreSQL, MySQL, SQLite, Prisma, or Drizzle migration below. Runs the exact same <strong>13 deterministic MigraLint rules (ML001–ML010, MP001–MP003)</strong> locally in your browser — your schema and SQL never leave your device.</p>
+    </section>
+
+    <section class="workspace">
+      <div class="card">
+        <div class="card-head">
+          <div class="controls">
+            <select id="mode">
+              <option value="sql">SQL Migration (.sql)</option>
+              <option value="prisma">Prisma Schema (schema.prisma)</option>
+            </select>
+            <select id="dialect">
+              <option value="POSTGRESQL">PostgreSQL (11+)</option>
+              <option value="MYSQL">MySQL / MariaDB</option>
+              <option value="SQLITE">SQLite</option>
+            </select>
+          </div>
+          <div class="controls">
+            <button class="btn" id="loadSampleSql">Sample SQL</button>
+            <button class="btn" id="loadSamplePrisma">Sample Prisma</button>
+            <button class="btn btn-primary" id="exportMd">Copy Markdown Report</button>
+          </div>
+        </div>
+        <textarea id="input" spellcheck="false" aria-label="Migration input"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <strong>Advisory Findings</strong>
+          <button class="btn" id="exportSarif">Download SARIF 2.1.0</button>
+        </div>
+        <div class="summary-bar" id="summary"></div>
+        <div class="findings" id="findings"></div>
+      </div>
+    </section>
+
+    <section class="cta-grid">
+      <div class="cta-box">
+        <h3>Run Inline Inside JetBrains IDEs</h3>
+        <p>Install <strong>MigraLint</strong> in WebStorm, IntelliJ IDEA, DataGrip, or PyCharm for real-time red squiggles, <code>Alt+Enter</code> safe quick-fixes, Project Audit Tool Window, and Pre-Commit checks — 100% offline.</p>
+        <a class="btn btn-primary" href="https://plugins.jetbrains.com/search?search=MigraLint" target="_blank" rel="noopener">JetBrains Marketplace</a>
+      </div>
+      <div class="cta-box">
+        <h3>Zero-Dep MCP Server Starter Kit ($39)</h3>
+        <p>Ship production TypeScript &amp; Python Model Context Protocol servers with zero heavy SDK bloat, deterministic JSON-RPC framing, auth guards, and tests.</p>
+        <a class="btn" href="https://hagali.gumroad.com/l/zero-dep-mcp-server-starter-kit" target="_blank" rel="noopener">View on Gumroad &rarr;</a>
+      </div>
+      <div class="cta-box">
+        <h3>15 Self-Hosted n8n AI &amp; Lead-Ops Blueprints ($29)</h3>
+        <p>Import-ready JSON workflows for inbound lead scoring, Stripe failed-payment dunning, global dead-letter error routing, and ops alerts.</p>
+        <a class="btn" href="https://hagali.gumroad.com/l/15-self-hosted-n8n-leadops-blueprints" target="_blank" rel="noopener">View on Gumroad &rarr;</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p><strong>Advisory Notice:</strong> MigraLint is an advisory static linter provided AS IS without warranty of production safety or zero-downtime guarantees. Runs 100% locally with zero network telemetry. Prisma, Drizzle, PostgreSQL, MySQL, SQLite, and JetBrains IDE names are nominative compatibility references; HagAli Studio is independent and not affiliated with those vendors.</p>
+      <p>&copy; 2026 HagAli Studio &middot; <a href="https://github.com/aligah94/migralint-legal/blob/main/EULA.md" target="_blank" rel="noopener">EULA</a> &middot; <a href="https://github.com/aligah94/migralint-legal/blob/main/PRIVACY.md" target="_blank" rel="noopener">Privacy Policy</a> &middot; <a href="https://hagali.gumroad.com" target="_blank" rel="noopener">HagAli Studio Tools</a></p>
+    </div>
+  </footer>
+
+  <script>
+    const SAMPLE_SQL = `-- Example Prisma / Drizzle PostgreSQL migration
+CREATE INDEX idx_orders_customer ON "orders" ("customer_id");
+ALTER TABLE "users" ADD COLUMN "phone" TEXT NOT NULL;
+ALTER TABLE "users" ADD COLUMN "created_token" TEXT NOT NULL DEFAULT gen_random_uuid();
+ALTER TABLE "users" ADD COLUMN "tier" TEXT NOT NULL DEFAULT 'free'; -- PG 11+ safe constant default
+ALTER TABLE "orders" ALTER COLUMN "amount" TYPE NUMERIC(12,2);
+ALTER TABLE "orders" ADD CONSTRAINT fk_orders_user FOREIGN KEY ("user_id") REFERENCES "users"("id");
+-- migralint-disable-next-line ML002
+ALTER TABLE "legacy" DROP COLUMN "temp_flag";
+DROP TABLE "archived_sessions";
+DELETE FROM "audit_events";`;
+
+    const SAMPLE_PRISMA = `datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model UserAccount {
+  id        Int     @id @default(autoincrement())
+  email     String  @unique
+  orders    Order[]
+}
+
+model Order {
+  id        Int         @id @default(autoincrement())
+  userId    Int
+  user      UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalCents Int
+}`;
+
+    const VOLATILE_RE = /\b(now|current_timestamp|clock_timestamp|transaction_timestamp|statement_timestamp|timeofday|random|gen_random_uuid|uuid_generate_v4|nextval)\s*\(|\bcurrent_timestamp\b/i;
+
+    function stripSqlCommentsAndSplit(src) {
+      const lines = src.split(/\r?\n/);
+      const fileDisables = new Set();
+      const nextLineDisables = new Map();
+      lines.forEach((ln, idx) => {
+        const lineNo = idx + 1;
+        const mNext = ln.match(/--\s*migralint-disable-next-line\s+([A-Za-z0-9_,\s-]+)/i);
+        if (mNext) {
+          const ids = mNext[1].split(/[,\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+          nextLineDisables.set(lineNo + 1, new Set(ids));
+        }
+        const mFile = ln.match(/--\s*migralint-disable(?!-next-line)\s+([A-Za-z0-9_,\s-]+)/i);
+        if (mFile) {
+          mFile[1].split(/[,\s]+/).map(s => s.trim().toUpperCase()).filter(Boolean).forEach(x => fileDisables.add(x));
+        }
+      });
+
+      const statements = [];
+      let buf = '';
+      let stmtLine = 1;
+      let line = 1;
+      let i = 0;
+      let inSingle = false, inDouble = false, inLineComment = false, blockDepth = 0, dollarTag = null;
+      const pushStmt = () => {
+        const trimmed = buf.trim();
+        if (trimmed) statements.push({ sql: trimmed, line: stmtLine });
+        buf = '';
+      };
+
+      while (i < src.length) {
+        const ch = src[i];
+        const next = src[i + 1] || '';
+        if (ch === '\n') {
+          line++;
+          if (inLineComment) inLineComment = false;
+          buf += ' ';
+          i++;
+          continue;
+        }
+        if (inLineComment) { i++; continue; }
+        if (blockDepth > 0) {
+          if (ch === '/' && next === '*') { blockDepth++; i += 2; continue; }
+          if (ch === '*' && next === '/') { blockDepth--; i += 2; continue; }
+          i++; continue;
+        }
+        if (dollarTag) {
+          if (src.startsWith(dollarTag, i)) { i += dollarTag.length; dollarTag = null; buf += "''"; continue; }
+          i++; continue;
+        }
+        if (inSingle) {
+          if (ch === "'" && next === "'") { i += 2; continue; }
+          if (ch === "'") { inSingle = false; buf += "'"; }
+          i++; continue;
+        }
+        if (inDouble) {
+          if (ch === '"' && next === '"') { i += 2; continue; }
+          if (ch === '"') { inDouble = false; buf += '"'; }
+          else buf += ch;
+          i++; continue;
+        }
+        if (ch === '-' && next === '-') { inLineComment = true; i += 2; continue; }
+        if (ch === '/' && next === '*') { blockDepth = 1; i += 2; continue; }
+        if (ch === "'") { if (!buf.trim()) stmtLine = line; inSingle = true; buf += "'"; i++; continue; }
+        if (ch === '"') { if (!buf.trim()) stmtLine = line; inDouble = true; buf += '"'; i++; continue; }
+        if (ch === '$') {
+          const dm = src.slice(i).match(/^\$[A-Za-z0-9_]*\$/);
+          if (dm) { if (!buf.trim()) stmtLine = line; dollarTag = dm[0]; i += dm[0].length; continue; }
+        }
+        if (ch === ';') { pushStmt(); i++; continue; }
+        if (!buf.trim() && !/\s/.test(ch)) stmtLine = line;
+        buf += ch;
+        i++;
+      }
+      pushStmt();
+      return { statements, fileDisables, nextLineDisables };
+    }
+
+    function analyzeSql(src, dialect) {
+      const { statements, fileDisables, nextLineDisables } = stripSqlCommentsAndSplit(src);
+      const out = [];
+      const add = (ruleId, severity, line, message, fix) => {
+        if (fileDisables.has('ALL') || fileDisables.has(ruleId)) return;
+        const nld = nextLineDisables.get(line);
+        if (nld && (nld.has('ALL') || nld.has(ruleId))) return;
+        out.push({ ruleId, severity, line, message, fix });
+      };
+
+      for (const { sql, line } of statements) {
+        const norm = sql.replace(/\s+/g, ' ').trim();
+        if (/\b(DROP\s+TABLE|DROP\s+SCHEMA|TRUNCATE\s+(TABLE\s+)?)\b/i.test(norm)) {
+          add('ML001', 'ERROR', line, 'Destructive DROP TABLE / DROP SCHEMA / TRUNCATE detected.', 'Verify backups and use expand-and-contract archival before dropping data.');
+        }
+        if (/\bALTER\s+TABLE\b[\s\S]*\bDROP\s+(COLUMN\s+)?/i.test(norm) && !/\bDROP\s+CONSTRAINT\b/i.test(norm)) {
+          add('ML002', 'ERROR', line, 'Destructive DROP COLUMN detected — may break running app instances.', 'Stop reading the column in deployed code first, then drop in a follow-up release.');
+        }
+        if (/^\s*(UPDATE|DELETE)\b/i.test(norm) && !/\bWHERE\b/i.test(norm)) {
+          add('ML003', 'ERROR', line, 'UPDATE or DELETE statement without a WHERE clause affects every row.', 'Add an explicit WHERE filter or batch predicate.');
+        }
+        if (dialect === 'POSTGRESQL' && /^\s*CREATE\s+(UNIQUE\s+)?INDEX\b/i.test(norm) && !/\bCONCURRENTLY\b/i.test(norm)) {
+          add('ML004', 'WARNING', line, 'PostgreSQL CREATE INDEX without CONCURRENTLY blocks writes on the table.', 'Use CREATE [UNIQUE] INDEX CONCURRENTLY (run outside a transaction block).');
+        }
+        if (dialect === 'POSTGRESQL' && /^\s*DROP\s+INDEX\b/i.test(norm) && !/\bCONCURRENTLY\b/i.test(norm)) {
+          add('ML005', 'WARNING', line, 'PostgreSQL DROP INDEX without CONCURRENTLY acquires ACCESS EXCLUSIVE lock.', 'Use DROP INDEX CONCURRENTLY.');
+        }
+        if ((dialect === 'POSTGRESQL' || dialect === 'MYSQL') && /\bALTER\s+TABLE\b[\s\S]*\bADD\s+(COLUMN\s+)?/i.test(norm) && /\bNOT\s+NULL\b/i.test(norm)) {
+          const defMatch = norm.match(/\bDEFAULT\s+([^,;]+)/i);
+          if (!defMatch) {
+            add('ML006', 'WARNING', line, 'ADD COLUMN ... NOT NULL without DEFAULT fails on non-empty tables or rewrites table.', 'Add nullable first, backfill in batches, then add NOT NULL (or provide a constant DEFAULT on PG 11+).');
+          } else if (VOLATILE_RE.test(defMatch[1])) {
+            add('ML006', 'WARNING', line, 'ADD COLUMN ... NOT NULL with volatile DEFAULT triggers a full table rewrite lock.', 'Add nullable column, backfill in batches, then enforce NOT NULL via NOT VALID check.');
+          }
+        }
+        if ((dialect === 'POSTGRESQL' || dialect === 'MYSQL') && (/\bALTER\s+(COLUMN\s+)?\S+\s+(SET\s+DATA\s+)?TYPE\b/i.test(norm) || /\bMODIFY\s+(COLUMN\s+)?/i.test(norm))) {
+          add('ML007', 'WARNING', line, 'ALTER COLUMN TYPE / MODIFY COLUMN can acquire an exclusive table-rewrite lock.', 'Use expand-and-contract: add a new column, dual-write, backfill, then swap.');
+        }
+        if (dialect === 'POSTGRESQL' && /\bALTER\s+TABLE\b[\s\S]*\bADD\s+CONSTRAINT\b[\s\S]*\b(CHECK|FOREIGN\s+KEY)\b/i.test(norm) && !/\bNOT\s+VALID\b/i.test(norm)) {
+          add('ML008', 'WARNING', line, 'PostgreSQL ADD CONSTRAINT (CHECK / FOREIGN KEY) without NOT VALID scans the whole table under lock.', 'Append NOT VALID, then run ALTER TABLE ... VALIDATE CONSTRAINT separately.');
+        }
+        if (/\bRENAME\s+(TABLE|COLUMN|TO)\b/i.test(norm)) {
+          add('ML009', 'WARNING', line, 'RENAME TABLE / COLUMN breaks in-flight application code during rolling deploys.', 'Add new table/column alongside old one and migrate readers before removing.');
+        }
+        if (dialect === 'POSTGRESQL' && /^\s*LOCK\s+TABLE\b/i.test(norm)) {
+          add('ML010', 'WARNING', line, 'Explicit LOCK TABLE statement can stall concurrent traffic.', 'Set lock_timeout and verify whether explicit locking is strictly required.');
+        }
+      }
+      return out;
+    }
+
+    function analyzePrisma(src) {
+      const lines = src.split(/\r?\n/);
+      const out = [];
+      let inModel = null, modelStart = 1, modelLines = [];
+      const flushModel = () => {
+        if (!inModel) return;
+        const body = modelLines.map(x => x.text).join('\n');
+        const indexedFields = new Set();
+        for (const m of body.matchAll(/@@(?:index|unique|id)\s*\(\s*\[([^\]]+)\]/g)) {
+          const first = m[1].split(',')[0].trim().replace(/\(.*\)/, '');
+          if (first) indexedFields.add(first);
+        }
+        for (const ml of modelLines) {
+          const trimmed = ml.text.trim();
+          const fm = trimmed.match(/^([A-Za-z_][A-Za-z0-9_]*)\s+\S+/);
+          if (fm && /@(unique|id)\b/.test(trimmed)) indexedFields.add(fm[1]);
+        }
+        if (/[a-z][A-Z]/.test(inModel) && !/@@map\s*\(/.test(body)) {
+          out.push({ ruleId: 'MP003', severity: 'INFO', line: modelStart, message: `Model "${inModel}" uses CamelCase without @@map(...).`, fix: `Add @@map("${inModel.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase()}") to decouple SQL table renames.` });
+        }
+        for (const ml of modelLines) {
+          const t = ml.text.trim();
+          const rel = t.match(/@relation\s*\(([^)]+)\)/);
+          if (rel) {
+            const args = rel[1];
+            const flds = args.match(/fields\s*:\s*\[([^\]]+)\]/);
+            if (flds) {
+              const firstFk = flds[1].split(',')[0].trim();
+              if (firstFk && !indexedFields.has(firstFk)) {
+                out.push({ ruleId: 'MP001', severity: 'WARNING', line: ml.line, message: `Foreign key field "${firstFk}" on model "${inModel}" is not covered by @@index([${firstFk}]).`, fix: `Add @@index([${firstFk}]) inside model ${inModel} to prevent full-table scans on joins/deletes.` });
+              }
+            }
+            if (/onDelete\s*:\s*Cascade\b/.test(args)) {
+              out.push({ ruleId: 'MP002', severity: 'WARNING', line: ml.line, message: `Destructive onDelete: Cascade on model "${inModel}" can silently mass-delete related rows.`, fix: 'Confirm cascade blast radius or switch to Restrict / SetNull.' });
+            }
+          }
+        }
+        inModel = null; modelLines = [];
+      };
+
+      lines.forEach((text, idx) => {
+        const line = idx + 1;
+        const mm = text.match(/^\s*model\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{/);
+        if (mm) { flushModel(); inModel = mm[1]; modelStart = line; return; }
+        if (inModel) {
+          if (/^\s*\}/.test(text)) { flushModel(); return; }
+          modelLines.push({ line, text });
+        }
+      });
+      flushModel();
+      return out;
+    }
+
+    const inputEl = document.getElementById('input');
+    const modeEl = document.getElementById('mode');
+    const dialectEl = document.getElementById('dialect');
+    const summaryEl = document.getElementById('summary');
+    const findingsEl = document.getElementById('findings');
+    let lastFindings = [];
+
+    function runLint() {
+      const src = inputEl.value;
+      const mode = modeEl.value;
+      const dialect = dialectEl.value;
+      dialectEl.disabled = mode === 'prisma';
+      lastFindings = mode === 'prisma' ? analyzePrisma(src) : analyzeSql(src, dialect);
+
+      const err = lastFindings.filter(f => f.severity === 'ERROR').length;
+      const warn = lastFindings.filter(f => f.severity === 'WARNING').length;
+      const info = lastFindings.filter(f => f.severity === 'INFO').length;
+
+      summaryEl.innerHTML = lastFindings.length === 0
+        ? '<span class="pill pill-ok">0 Hazards Detected</span>'
+        : `<span class="pill pill-err">${err} Error${err === 1 ? '' : 's'}</span><span class="pill pill-warn">${warn} Warning${warn === 1 ? '' : 's'}</span><span class="pill pill-info">${info} Info</span>`;
+
+      if (lastFindings.length === 0) {
+        findingsEl.innerHTML = '<div class="finding"><p class="finding-msg">No advisory migration hazards matched the 13 MigraLint rules for this input.</p></div>';
+        return;
+      }
+      findingsEl.innerHTML = lastFindings.map(f => `
+        <div class="finding ${f.severity}">
+          <div class="finding-top">
+            <span class="rule-id">${f.ruleId} &middot; ${f.severity}</span>
+            <span style="color:var(--muted)">Line ${f.line}</span>
+          </div>
+          <p class="finding-msg">${f.message.replace(/</g, '&lt;')}</p>
+          <div class="finding-fix">Fix: ${f.fix.replace(/</g, '&lt;')}</div>
+        </div>`).join('');
+    }
+
+    document.getElementById('loadSampleSql').onclick = () => { modeEl.value = 'sql'; dialectEl.value = 'POSTGRESQL'; inputEl.value = SAMPLE_SQL; runLint(); };
+    document.getElementById('loadSamplePrisma').onclick = () => { modeEl.value = 'prisma'; inputEl.value = SAMPLE_PRISMA; runLint(); };
+    document.getElementById('exportMd').onclick = async () => {
+      const md = ['# MigraLint Advisory Report', '', `Findings: **${lastFindings.length}**`, '', '| Rule | Severity | Line | Message |', '| :--- | :--- | ---: | :--- |', ...lastFindings.map(f => `| \`${f.ruleId}\` | ${f.severity} | ${f.line} | ${f.message} |`)].join('\n');
+      await navigator.clipboard.writeText(md);
+      const b = document.getElementById('exportMd'); b.textContent = 'Copied Markdown!'; setTimeout(() => b.textContent = 'Copy Markdown Report', 1600);
+    };
+    document.getElementById('exportSarif').onclick = () => {
+      const sarif = {
+        $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+        version: '2.1.0',
+        runs: [{
+          tool: { driver: { name: 'MigraLint Web', version: '1.0.0', informationUri: 'https://aligah94.github.io/migralint-legal/' } },
+          results: lastFindings.map(f => ({
+            ruleId: f.ruleId,
+            level: f.severity === 'ERROR' ? 'error' : f.severity === 'WARNING' ? 'warning' : 'note',
+            message: { text: f.message },
+            locations: [{ physicalLocation: { artifactLocation: { uri: modeEl.value === 'prisma' ? 'schema.prisma' : 'migration.sql' }, region: { startLine: f.line } } }]
+          }))
+        }]
+      };
+      const blob = new Blob([JSON.stringify(sarif, null, 2)], { type: 'application/sarif+json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'migralint-report.sarif.json'; a.click();
+    };
+
+    inputEl.addEventListener('input', runLint);
+    modeEl.addEventListener('change', runLint);
+    dialectEl.addEventListener('change', runLint);
+    inputEl.value = SAMPLE_SQL;
+    runLint();
+  </script>
+</body>
+</html>
